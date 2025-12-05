@@ -1,0 +1,3 @@
+Crop: Paddy(Dhan)(Common)
+District: Nalgonda
+Features: ['price_lag_1', 'month', 'day_of_week']
