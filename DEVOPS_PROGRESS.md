@@ -4,8 +4,9 @@
 
 - **Phase 1 - Inspect and fix the existing application:** implemented and locally verified.
 - **Phase 2 - Dockerize the application:** implemented and verified locally with Docker Compose.
-- **Phase 3 - Configure SonarQube:** implemented and locally verified; ready for Phase 4 approval.
-- **Phase 4 - Configure Jenkins:** approved and in progress.
+- **Phase 3 - Configure SonarQube:** implemented and locally verified.
+- **Phase 4 - Configure Jenkins:** CI pipeline verified through tests, SonarQube quality gate, and local Docker image builds.
+- **Phase 5 - Docker Hub integration:** next; awaiting Docker Hub namespace/repository and visibility decisions.
 - No external repositories, cloud resources, public endpoints, or deployment infrastructure have been created.
 
 ## Phase 1 findings
@@ -96,8 +97,10 @@
 - Jenkins runs Python 3.13.5. All pinned ML and test dependencies installed in a Jenkins-side virtual environment, and all 16 ML and GitOps updater tests passed there (91% combined measured coverage; one upstream Starlette deprecation warning).
 - Created the `CropBridge-CI` Pipeline job to check out `main`, and stored the existing local Sonar token in Jenkins Credentials as `sonarqube-analysis-token`. The token value remains only in ignored local `.env` and Jenkins' credential store.
 - Jenkins build #1 exposed a missing `GIT_COMMIT` environment value; the Jenkinsfile now uses the checkout result directly. That fix was pushed as `676346d`.
-- Jenkins build #2 passed checkout, dependency installation, lint/build, and all tests, then correctly failed the Sonar gate: new-code coverage was 60% (80% required), and Sonar found two new Dockerfile issues. Docker image builds and later stages were skipped.
-- In response, API tests now cover the configurable Socket.IO origins, database-aware health endpoint, and price-prediction proxy. Client Vitest tests cover the current-origin socket connection and price prediction thunk; frontend LCOV is included in Sonar analysis. Local API tests pass (11); frontend tests pass (2); frontend lint and production build pass; API and ML images build with the hardened Dockerfiles.
-- The new API/frontend coverage and Dockerfile fixes are still uncommitted and the pipeline has not yet been rerun. The next verification is a Jenkins build confirming the 80% new-code gate and Docker image-build stages.
+- Jenkins build #2 passed checkout, dependency installation, lint/build, and all tests, then correctly failed the Sonar gate at 60% new-code coverage (80% required) with two new Dockerfile findings. The failure led to focused tests and safer Docker copy rules; the quality gate was not weakened.
+- Added API tests for configured Socket.IO origins, database-aware health, and the price-prediction proxy. Added client Vitest tests for same-origin Socket.IO and the price prediction thunk; both API and client LCOV reports are imported by Sonar.
+- Jenkins build #3 on commit `bf051fb` completed successfully: 11 API tests, 2 client tests, 16 ML/GitOps tests, client lint/build, and Docker image builds all passed. Sonar gate passed with 95.9% new-code coverage (80% required), 0% new duplication, and 0 new violations.
+- Jenkins built local SHA-tagged images `cropbridge-api:bf051fbdada2`, `cropbridge-frontend:bf051fbdada2`, and `cropbridge-ml-service:bf051fbdada2`. `PUBLISH_IMAGES` and `UPDATE_GITOPS` were explicitly false; nothing was pushed to Docker Hub or GitOps.
+- Phase 4 CI is verified. It was manually triggered; no GitHub webhook or public endpoint is configured yet. Those belong to Phase 8.
 - Client production dependencies also report 9 npm audit findings (2 moderate, 6 high, 1 critical); these are recorded for follow-up and were not changed in this phase.
 - Docker Hub publishing and GitOps updates remain disabled by default and were not exercised. Docker Hub names/credentials, GitOps repository creation, webhook exposure, and Kubernetes delivery remain future approved steps. Jenkins is intentionally loopback-only; no public endpoint or webhook tunnel has been configured.
