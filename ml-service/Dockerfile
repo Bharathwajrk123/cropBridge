@@ -14,8 +14,7 @@ WORKDIR /app
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY --chown=cropbridge:cropbridge app.py \
-    Price_Agriculture_commodities_Week.csv \
+COPY app.py Price_Agriculture_commodities_Week.csv \
     xgb_price_model.pkl ./
 USER 10001:10001
 

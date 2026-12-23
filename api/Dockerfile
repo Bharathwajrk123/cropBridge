@@ -6,7 +6,13 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci --omit=dev
 
-COPY --chown=node:node . .
+COPY index.js ./
+COPY controllers/ ./controllers/
+COPY db/ ./db/
+COPY models/ ./models/
+COPY routes/ ./routes/
+COPY socket/ ./socket/
+COPY utils/ ./utils/
 USER node
 
 EXPOSE 5000

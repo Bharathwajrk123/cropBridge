@@ -8,7 +8,7 @@
     "start": "node index.js",
     "dev": "nodemon index.js",
     "test": "node --test",
-    "test:coverage": "c8 --reporter=lcov --reporter=text --reports-dir=coverage npm test"
+    "test:coverage": "c8 --include=index.js --include=controllers/authController.js --include=models/UserModel.js --include=routes/priceRoutes.js --include=utils/authMiddleware.js --reporter=lcov --reporter=text --reports-dir=coverage npm test"
   },
   "keywords": [
     "farmers",

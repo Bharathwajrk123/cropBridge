@@ -90,6 +90,7 @@ pipeline {
                 sh '''
                     set -eu
                     npm run test:coverage --prefix api
+                    npm run test:coverage --prefix client
                     PYTHONPATH="$WORKSPACE/ml-service" \
                         ml-service/.venv/bin/python -m pytest \
                         --cov-config=ml-service/.coveragerc \
