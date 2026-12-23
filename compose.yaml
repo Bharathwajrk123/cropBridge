@@ -1,0 +1,231 @@
+name: cropbridge-phase2
+
+services:
+  mongo:
+    image: mongo:8.0
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME:?Set MONGO_INITDB_ROOT_USERNAME in .env}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD:?Set MONGO_INITDB_ROOT_PASSWORD in .env}
+    volumes:
+      - mongo-data:/data/db
+    networks:
+      - cropbridge
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  ml-service:
+    build:
+      context: ./ml-service
+    image: cropbridge-ml-service:phase2-local
+    restart: unless-stopped
+    expose:
+      - "8000"
+    networks:
+      - cropbridge
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  api:
+    build:
+      context: ./api
+    image: cropbridge-api:phase2-local
+    restart: unless-stopped
+    environment:
+      PORT: "5000"
+      MONGO_URI: mongodb://${MONGO_INITDB_ROOT_USERNAME}:${MONGO_INITDB_ROOT_PASSWORD}@mongo:27017/cropbridge?authSource=admin
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      JWT_EXPIRE: ${JWT_EXPIRE:-90d}
+      ML_SERVICE_URL: http://ml-service:8000
+      CLIENT_ORIGINS: http://localhost:${FRONTEND_PORT:-8080}
+    expose:
+      - "5000"
+    depends_on:
+      mongo:
+        condition: service_healthy
+      ml-service:
+        condition: service_healthy
+    networks:
+      - cropbridge
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:5000/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  frontend:
+    build:
+      context: ./client
+      args:
+        VITE_API_URL: /api
+    image: cropbridge-frontend:phase2-local
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-8081}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - cropbridge
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  sonar-db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: sonarqube
+      POSTGRES_USER: ${SONAR_DB_USER:?Set SONAR_DB_USER in .env}
+      POSTGRES_PASSWORD: ${SONAR_DB_PASSWORD:?Set SONAR_DB_PASSWORD in .env}
+    volumes:
+      - sonar-db-data:/var/lib/postgresql/data
+    networks:
+      - cropbridge
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\"",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  sonarqube:
+    image: sonarqube:community
+    restart: unless-stopped
+    environment:
+      SONAR_JDBC_URL: jdbc:postgresql://sonar-db:5432/sonarqube
+      SONAR_JDBC_USERNAME: ${SONAR_DB_USER:?Set SONAR_DB_USER in .env}
+      SONAR_JDBC_PASSWORD: ${SONAR_DB_PASSWORD:?Set SONAR_DB_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:${SONAR_HOST_PORT:-9000}:9000"
+    volumes:
+      - sonarqube-data:/opt/sonarqube/data
+      - sonarqube-extensions:/opt/sonarqube/extensions
+      - sonarqube-logs:/opt/sonarqube/logs
+      - sonarqube-temp:/opt/sonarqube/temp
+    depends_on:
+      sonar-db:
+        condition: service_healthy
+    networks:
+      - cropbridge
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "curl --fail --silent http://127.0.0.1:9000/api/system/status | grep -q '\"status\":\"UP\"'",
+        ]
+      interval: 20s
+      timeout: 10s
+      retries: 15
+      start_period: 120s
+
+  sonar-scanner:
+    image: sonarsource/sonar-scanner-cli:12.5.0.4351_8.5.0
+    profiles:
+      - analysis
+    working_dir: /usr/src
+    command:
+      - -Dsonar.host.url=http://sonarqube:9000
+      - -Dsonar.working.directory=/tmp/sonar-working
+      - -Dsonar.scanner.metadataFilePath=/tmp/sonar-working/report-task.txt
+    environment:
+      SONAR_HOST_URL: http://sonarqube:9000
+      SONAR_TOKEN: ${SONAR_TOKEN:-}
+    volumes:
+      - ./sonar-project.properties:/usr/src/sonar-project.properties:ro
+      - ./api/index.js:/usr/src/api/index.js:ro
+      - ./api/controllers:/usr/src/api/controllers:ro
+      - ./api/db:/usr/src/api/db:ro
+      - ./api/models:/usr/src/api/models:ro
+      - ./api/routes:/usr/src/api/routes:ro
+      - ./api/socket:/usr/src/api/socket:ro
+      - ./api/utils:/usr/src/api/utils:ro
+      - ./api/test:/usr/src/api/test:ro
+      - ./api/coverage:/usr/src/api/coverage:ro
+      - ./client/src:/usr/src/client/src:ro
+      - ./ml-service/app.py:/usr/src/ml-service/app.py:ro
+      - ./ml-service/train_xgboost_model.py:/usr/src/ml-service/train_xgboost_model.py:ro
+      - ./ml-service/tests:/usr/src/ml-service/tests:ro
+      - ./ml-service/coverage.xml:/usr/src/ml-service/coverage.xml:ro
+    depends_on:
+      sonarqube:
+        condition: service_healthy
+    networks:
+      - cropbridge
+
+  jenkins:
+    build:
+      context: ./jenkins
+    image: cropbridge-jenkins:phase4-local
+    profiles:
+      - ci
+    restart: unless-stopped
+    environment:
+      JENKINS_ADMIN_ID: ${JENKINS_ADMIN_ID:-cropbridge-admin}
+      JENKINS_ADMIN_PASSWORD: ${JENKINS_ADMIN_PASSWORD:?Set JENKINS_ADMIN_PASSWORD in .env}
+      DOCKER_HOST: unix:///var/run/docker.sock
+      SONAR_HOST_URL: http://sonarqube:9000
+      SONAR_USER_HOME: /var/jenkins_home/.sonar
+      JAVA_OPTS: -Djenkins.install.runSetupWizard=false
+    ports:
+      - "127.0.0.1:${JENKINS_HOST_PORT:-8082}:8080"
+    volumes:
+      - jenkins-data:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock
+    group_add:
+      - "0"
+    depends_on:
+      sonarqube:
+        condition: service_healthy
+    networks:
+      - cropbridge
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "curl --fail --silent --output /dev/null http://127.0.0.1:8080/login",
+        ]
+      interval: 20s
+      timeout: 10s
+      retries: 12
+      start_period: 120s
+
+networks:
+  cropbridge:
+    driver: bridge
+
+volumes:
+  mongo-data:
+  sonar-db-data:
+  sonarqube-data:
+  sonarqube-extensions:
+  sonarqube-logs:
+  sonarqube-temp:
+  jenkins-data:

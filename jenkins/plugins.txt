@@ -1,0 +1,8 @@
+workflow-aggregator:608.v67378e9d3db_1
+git:5.11.1
+github:1.48.0
+github-branch-source:1989.v8b_98b_d4859b_7
+docker-workflow:711.v9a_769b_0e1007
+credentials-binding:728.v902a_273b_8947
+sonar:2.19.1
+ws-cleanup:0.49

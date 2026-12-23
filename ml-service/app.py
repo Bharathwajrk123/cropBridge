@@ -1,19 +1,26 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 import pandas as pd
 import joblib
 from pydantic import BaseModel
 from datetime import datetime, timedelta
+from pathlib import Path
 
-# Load trained model
-model = joblib.load("xgb_price_model.pkl")
+BASE_DIR = Path(__file__).resolve().parent
+MODEL_PATH = BASE_DIR / "xgb_price_model.pkl"
+DATA_PATH = BASE_DIR / "Price_Agriculture_commodities_Week.csv"
 
-# Load historical price data
-CSV_PATH = "Price_Agriculture_commodities_Week.csv"
-df = pd.read_csv(CSV_PATH)
+model = joblib.load(MODEL_PATH)
+df = pd.read_csv(DATA_PATH)
 df["Arrival_Date"] = pd.to_datetime(df["Arrival_Date"], dayfirst=True, errors="coerce")
 df = df.dropna(subset=["Arrival_Date", "Modal Price"]).sort_values("Arrival_Date")
 
 app = FastAPI()
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
+
 
 class PredictRequest(BaseModel):
     crop: str
@@ -26,7 +33,9 @@ def predict_current(req: PredictRequest):
     df_sub = df[(df["Commodity"] == req.crop) & (df["District"] == req.district)]
 
     if df_sub.empty:
-        return {"error": "No data available for that crop and district"}
+        raise HTTPException(
+            status_code=404, detail="No data available for that crop and district"
+        )
 
     # 2️⃣ Aggregate to daily modal price
     daily = (
@@ -37,7 +46,7 @@ def predict_current(req: PredictRequest):
     )
 
     if len(daily) < 2:
-        return {"error": "Not enough history to predict"}
+        raise HTTPException(status_code=422, detail="Not enough history to predict")
 
     # 3️⃣ Take last available day to build features
     last = daily.iloc[-1]

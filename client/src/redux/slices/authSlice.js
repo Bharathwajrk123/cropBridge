@@ -146,8 +146,8 @@ export const logout = createAsyncThunk("auth/logout", async () => {
 const initialState = {
   token: tokenFromStorage,
   user: userFromStorage,
-  isAuthenticated: !!tokenFromStorage,
-  loading: false,
+  isAuthenticated: false,
+  loading: !!tokenFromStorage,
   error: null,
 };
 
@@ -205,7 +205,7 @@ const authSlice = createSlice({
         state.isAuthenticated = true;
         state.user = action.payload.user;
       })
-      .addCase(loadUser.rejected, (state, action) => {
+      .addCase(loadUser.rejected, (state) => {
         state.loading = false;
         state.isAuthenticated = false;
         state.token = null;

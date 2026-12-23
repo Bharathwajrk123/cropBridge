@@ -2,24 +2,6 @@ import { Link } from "react-router-dom";
 import { FaEye } from "react-icons/fa";
 
 const OrderItem = ({ order }) => {
-  // Function to get status badge color
-  const getStatusBadgeClass = (status) => {
-    switch (status) {
-      case "pending":
-        return "badge-blue";
-      case "accepted":
-        return "badge-green";
-      case "rejected":
-        return "badge-red";
-      case "completed":
-        return "badge-green";
-      case "cancelled":
-        return "badge-red";
-      default:
-        return "badge-blue";
-    }
-  };
-
   // Format date
   const formatDate = (dateString) => {
     const options = { year: "numeric", month: "short", day: "numeric" };

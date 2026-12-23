@@ -1,0 +1,16 @@
+node_modules/
+**/.env
+**/.env.*
+!**/.env.example
+**/dist/
+**/dist-ssr/
+**/__pycache__/
+**/*.py[cod]
+**/.venv/
+**/venv/
+**/.pytest_cache/
+**/coverage/
+**/coverage.xml
+.coverage
+.scannerwork/
+*.log

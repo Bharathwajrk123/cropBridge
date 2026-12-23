@@ -19,6 +19,9 @@ dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+const clientOrigins = process.env.CLIENT_ORIGINS
+  ? process.env.CLIENT_ORIGINS.split(",").map((origin) => origin.trim())
+  : ["http://localhost:5173", "http://localhost:5174"];
 
 // Create HTTP server
 const server = http.createServer(app);
@@ -26,7 +29,7 @@ const server = http.createServer(app);
 // Initialize Socket.io with CORS
 const io = new Server(server, {
   cors: {
-    origin: ["http://localhost:5173", "http://localhost:5174"],
+    origin: clientOrigins,
     methods: ["GET", "POST"],
     credentials: true,
   },
@@ -49,6 +52,12 @@ connectDB();
 // Routes
 app.get("/", (req, res) => {
   res.send("CropBridge API is running with WebSocket support");
+});
+app.get("/health", (req, res) => {
+  const isDatabaseConnected = mongoose.connection.readyState === 1;
+  res.status(isDatabaseConnected ? 200 : 503).json({
+    status: isDatabaseConnected ? "ok" : "unavailable",
+  });
 });
 app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);

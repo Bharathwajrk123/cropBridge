@@ -1,0 +1,6 @@
+__pycache__
+*.py[cod]
+.venv
+venv
+train_xgboost_model.py
+xgb_price_model_metadata.txt

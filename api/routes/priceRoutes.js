@@ -1,6 +1,9 @@
 const express = require("express");
 const axios = require("axios");
 const router = express.Router();
+const ML_SERVICE_URL = (
+  process.env.ML_SERVICE_URL || "http://127.0.0.1:8000"
+).replace(/\/+$/, "");
 
 // POST /api/predict-price
 // Predict current market price for a crop in a district
@@ -16,10 +19,13 @@ router.post("/predict-price", async (req, res) => {
     }
 
     // Call FastAPI ML service
-    const mlResponse = await axios.post("http://127.0.0.1:8000/predict-current", {
-      crop,
-      district,
-    });
+    const mlResponse = await axios.post(
+      `${ML_SERVICE_URL}/predict-current`,
+      {
+        crop,
+        district,
+      }
+    );
 
     // Return prediction to frontend
     res.status(200).json({
@@ -33,7 +39,10 @@ router.post("/predict-price", async (req, res) => {
       // ML service returned an error
       return res.status(error.response.status).json({
         success: false,
-        message: error.response.data.error || "Failed to get prediction",
+        message:
+          error.response.data.error ||
+          error.response.data.detail ||
+          "Failed to get prediction",
       });
     }
     
