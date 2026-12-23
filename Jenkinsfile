@@ -48,8 +48,9 @@ pipeline {
     stages {
         stage('Checkout') {
             steps {
-                checkout scm
                 script {
+                    def checkoutInfo = checkout scm
+                    env.GIT_COMMIT = checkoutInfo.GIT_COMMIT
                     if (!env.GIT_COMMIT) {
                         error('Checkout did not provide a Git commit SHA.')
                     }
