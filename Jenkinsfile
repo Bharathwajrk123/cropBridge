@@ -15,7 +15,7 @@ pipeline {
         )
         string(
             name: 'DOCKERHUB_NAMESPACE',
-            defaultValue: '',
+            defaultValue: 'waj489',
             description: 'Docker Hub namespace; confirm repository names before enabling publishing.'
         )
         booleanParam(
@@ -25,7 +25,7 @@ pipeline {
         )
         string(
             name: 'GITOPS_REPOSITORY_URL',
-            defaultValue: '',
+            defaultValue: 'https://github.com/Bharathwajrk123/cropbridge-gitops.git',
             description: 'GitOps repository URL; external changes are disabled by default.'
         )
         string(
