@@ -7,11 +7,15 @@ pipeline {
         timeout(time: 45, unit: 'MINUTES')
     }
 
+    triggers {
+        githubPush()
+    }
+
     parameters {
         booleanParam(
             name: 'PUBLISH_IMAGES',
-            defaultValue: false,
-            description: 'Push built images to Docker Hub (requires the dockerhub-token credential).'
+            defaultValue: true,
+            description: 'Push built images to Docker Hub after all checks pass.'
         )
         string(
             name: 'DOCKERHUB_NAMESPACE',
@@ -20,8 +24,8 @@ pipeline {
         )
         booleanParam(
             name: 'UPDATE_GITOPS',
-            defaultValue: false,
-            description: 'Update the configured GitOps repository after images are published.'
+            defaultValue: true,
+            description: 'Update GitOps manifests after images are published.'
         )
         string(
             name: 'GITOPS_REPOSITORY_URL',
